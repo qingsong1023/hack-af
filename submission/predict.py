@@ -157,17 +157,25 @@ def rank(old, options, buried):
     return np.argsort(score)
 
 
-def clear(old, candidate):
-    """Test every non-neighbor pair, including across the fragment join."""
+def clear(old, candidate, next_pair=None):
+    """Check non-neighbors, including the fixed N and CA of a future block."""
+    limit = 2.05**2
     w = len(candidate)
     x = candidate.reshape(-1,3)
     if len(old):
         d = distances(x,old.reshape(-1,3))
         d[:4,-4:] = 100
-        if d.min() < 2.05**2:
+        if d.min() < limit:
             return False
     d = distances(x,x).reshape(w,4,w,4).min(axis=(1,3))
-    return not np.any(np.tril(d < 2.05**2, -2))
+    if np.any(np.tril(d < limit, -2)):
+        return False
+    if next_pair is not None:
+        # Only the final candidate residue is adjacent to the next pair.
+        for part in (old, candidate[:-1]):
+            if len(part) and distances(next_pair, part.reshape(-1,3)).min() < limit:
+                return False
+    return True
 
 
 def blocks(labels):
@@ -198,7 +206,13 @@ def build(sequence, labels, rng):
             codes = candidates(sequence[a:b],labels[a:b],rng,retry)
             options, end, frame = extend(*history[-1],codes)
             order = rank(coords[:a], options, weight[a:b])
-            choice = next((i for i in order[:12] if clear(coords[:a],options[i])),None)
+            choice = None
+            for i in order[:12]:
+                # All states share the same first two atoms in the incoming frame.
+                pair = ATOMS[0, :2] @ frame[i] + end[i] if b < len(sequence) else None
+                if clear(coords[:a], options[i], pair):
+                    choice = i
+                    break
             if choice is not None:
                 coords[a:b] = options[choice]
                 history.append((end[choice],frame[choice]))

@@ -58,9 +58,9 @@
       "id": "R006",
       "name": "Reject close non-neighbor contacts",
       "when": "Check a proposed block internally and against the previously accepted prefix.",
-      "basis": "Phase 2 pilot, RULES.md section Geometry and search. The author chose a clearance margin for nonadjacent backbone atoms.",
-      "limits": "Passing this check alone does not establish correct geometry or a correct fold.",
-      "code": {"predict.py": ["distances", "clear"]},
+      "basis": "Phase 2 pilot and RULES.md section Geometry and search. Before a nonterminal block is accepted, apply the same clearance margin to the next N and CA because their coordinates are already fixed.",
+      "limits": "Later atoms can still clash. Compare with the next pair omitted to test whether avoiding forced backtracking improves the search.",
+      "code": {"predict.py": ["build", "distances", "clear"]},
       "depends_on": ["R002"]
     },
     {

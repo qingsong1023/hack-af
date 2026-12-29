@@ -97,9 +97,27 @@ or fitted parameters are used. OpenAI Codex (GPT-6.3 Astra) proposed this
 variant, wrote the implementation and designed its regression checks. Each new nonadjacent CA pair pays 0.45 times
 the positive part of 23 minus its squared distance to discourage close packing
 below about 4.8 angstroms. clear() checks all new nonadjacent backbone atom
-pairs at a stricter-than-required 2.05 angstrom minimum. Take the first clear
-candidate among the best 12. On failure retry with all torsion states available
-at the first three positions. If still trapped, back up two blocks and resample.
+pairs at a stricter-than-required 2.05 angstrom minimum.
+
+For a nonterminal block, also check the N and CA of the next residue. In
+every state, residue() puts them at (-1.458, 0, 0) and (0, 0, 0) in the
+incoming frame. Transform these two points with the candidate's outgoing
+frame and origin. Apply the same minimum distance to the entire prefix and
+all but the last residue of the candidate. Only that last residue is an
+immediate neighbor. The final block has no such check.
+
+A collision here would fail every draw of the next block, including retries.
+Rejecting it now can keep a lower-ranked viable choice in play and avoid
+backtracking. Passing this check leaves the next C and O unresolved. The
+extra distance checks cost time, and a different search path can lower the
+score. To isolate the effect, pass None for the next pair and compare at
+the same seed. This rule adds no draws, fitted parameters or new data.
+OpenAI Codex (GPT-6) proposed and implemented the check and wrote regression
+tests for a user-requested experiment.
+
+Take the first clear candidate among the best 12. On failure retry with all
+torsion states available at the first three positions. If still trapped,
+back up two blocks and resample.
 After nine failures use a single ideal helix to ensure a continuous chain.
 The search sizes are hand-set runtime limits. Energy scales and torsion mixtures
 are hand-chosen qualitative preferences, with no fitted weights.
