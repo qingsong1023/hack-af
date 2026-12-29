@@ -60,6 +60,35 @@ frequencies. Helices have small torsion variation, strands somewhat more,
 and coils have a wider choice with positive phi favored for Gly and restricted
 phi for Pro. predict() seeds NumPy with the supplied integer modulo 2^32.
 
+### Two-site gaps between helices
+
+The decoder requires at least two coil sites between regular segments. It
+can therefore split a long helix even where both intervening sites favor H.
+Keep the decoded labels for block boundaries. For first-pass sampling only,
+first_pass_labels() replaces the two C sites in each HCCH with H if neither
+is Gly or Pro and **each** scores at least 1.8 / 6 under the H formula above.
+This threshold spreads the existing start penalty across the shortest helix.
+All 48 alternatives then use the ordinary helix draws at these two sites.
+Every retry uses the original decoded labels. There are no extra draws or
+blocks. The four-site coil proposals from PR #35 cannot overlap such a gap.
+
+To check the premise, compare the two strings returned by secondary() and
+count each changed CC pair once. On the public AFDB v6 development kit,
+both changed sites were geometric H (as defined above) in 123 of 174 pairs
+in the 420 structures selected by tools/verify_counts.py, and 127 of 189
+pairs in the remaining 580. The counts include overlapping contexts.
+They do not measure prediction accuracy on new structures. Data attribution
+and terms are in benchmark/ATTRIBUTION.md and NOTICE.md in the repository.
+No table or fitted parameter was added.
+
+A genuine turn can be lost if a straight extension passes clearance. To
+isolate this rule, pass the decoded labels to build() for both attempts
+and compare paired TM-scores at the same seed. OpenAI Codex (GPT-6) proposed
+and implemented this change, analyzed the reference geometry and wrote the
+regression tests for a user-requested experiment.
+
+### Four-site turns in coil
+
 On the first attempt, include short helical turns in predicted coil. The
 minimum H segment length is six. A shorter helical stretch could be missed,
 and independent draws give state 0 at four consecutive ordinary coil sites
@@ -77,6 +106,8 @@ seed to test whether including these turns helps. No new data or fitting
 was used. OpenAI Codex (GPT-6) proposed this sampling change, wrote the
 implementation and designed the regression checks for a user-requested
 independent experiment.
+
+### Ranking and clearance
 
 rank() minimizes a weighted sum of squared CA distances. For the first
 block, each candidate uses its own unweighted CA centroid for compactness.

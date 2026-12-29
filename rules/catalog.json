@@ -40,9 +40,9 @@
       "id": "R004",
       "name": "Sample discrete state alternatives",
       "when": "Draw candidate states for a block on the first attempt or retry.",
-      "basis": "Phase 2 pilot, RULES.md section Geometry and search. A seeded generator samples hand-written state lists and broadens the choices on retry.",
-      "limits": "The finite sample may omit valid alternatives. Its indices depend on the order of STATES.",
-      "code": {"predict.py": ["candidates"]},
+      "basis": "RULES.md, Geometry and search. On the first attempt, use helix draws for strongly supported two-site gaps between helices. Keep the decoded blocks and retry sampler.",
+      "limits": "A real turn may be missed if the continuous helix clears. Compare with the original labels on both attempts. State indices depend on the order of STATES.",
+      "code": {"predict.py": ["first_pass_labels", "candidates", "build"]},
       "depends_on": ["R001", "R002"]
     },
     {

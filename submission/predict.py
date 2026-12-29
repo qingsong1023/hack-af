@@ -10,7 +10,7 @@ NAMES = dict(zip(AA, 'ALA CYS ASP GLU PHE GLY HIS ILE LYS LEU MET ASN PRO GLN AR
 
 
 def secondary(sequence):
-    """Classify a residue using a window of positional frequency ratios."""
+    """Return the decoded labels and the labels for first-pass sampling."""
     n = len(sequence)
     tables = json.loads(Path(__file__).with_name('counts.json').read_text())
     counts = np.array([[[row[r] for r in AA] for row in tables[s]]
@@ -53,7 +53,21 @@ def secondary(sequence):
         start, label = trace[n]
         states[start:n] = [label] * (n-start)
         n = start if label == 'C' else max(0,start-2)
-    return ''.join(states)
+    labels = ''.join(states)
+    return labels, first_pass_labels(sequence, labels, regular[0][1])
+
+
+def first_pass_labels(sequence, labels, helix_score):
+    """Try continuing a helix through a strongly supported minimum gap."""
+    proposals = list(labels)
+    # Per-site cost of starting the shortest allowed helix.
+    threshold = 1.8 / 6
+    for i in range(1, len(labels) - 2):
+        if (labels[i-1:i+3] == 'HCCH'
+                and sequence[i] not in 'GP' and sequence[i+1] not in 'GP'
+                and min(helix_score[i], helix_score[i+1]) >= threshold):
+            proposals[i:i+2] = 'HH'
+    return ''.join(proposals)
 
 
 def rotation(angle, torsion):
@@ -185,7 +199,7 @@ def blocks(labels):
         begin = stop
 
 
-def build(sequence, labels, rng):
+def build(sequence, labels, rng, first_pass):
     """Greedily pack fragments. Backtrack across a trapped junction."""
     coords = np.zeros((len(sequence),4,3))
     weight = np.array([1.45 if r in 'AILMFVWYC' else 0.75 for r in sequence])
@@ -195,7 +209,9 @@ def build(sequence, labels, rng):
     while j < len(spans) and failures < 9:
         a,b = spans[j]
         for retry in range(2):
-            codes = candidates(sequence[a:b],labels[a:b],rng,retry)
+            # Preserve the original block boundaries and the entire retry sampler.
+            sample = labels if retry else first_pass
+            codes = candidates(sequence[a:b],sample[a:b],rng,retry)
             options, end, frame = extend(*history[-1],codes)
             order = rank(coords[:a], options, weight[a:b])
             choice = next((i for i in order[:12] if clear(coords[:a],options[i])),None)
@@ -215,8 +231,8 @@ def build(sequence, labels, rng):
 
 def predict(sequence: str, seed: int) -> str:
     rng = np.random.default_rng(seed % (2**32))
-    labels = secondary(sequence)
-    coords = build(sequence,labels,rng)
+    labels, first_pass = secondary(sequence)
+    coords = build(sequence,labels,rng,first_pass)
     lines = []
     for i, (aa, group) in enumerate(zip(sequence,coords),1):
         for name,(x,y,z) in zip(('N','CA','C','O'),group):
